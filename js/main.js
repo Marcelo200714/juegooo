@@ -180,7 +180,7 @@
     try { history.replaceState(null, '', '?sala=' + code); } catch (e) { }
     conn = new Net.Conn(code, want, {
       onMsg: onNetMsg,
-      onCompact: d => { if (sess) sess.onCompact(d); },
+      onCompact: d => { if (sess) { sess.onCompact(d); pumpHidden(); } },
       onDirect: on => {
         $('#room-direct').textContent = on ? '⚡ Conexión directa entre ustedes' : '';
         if (on) toast('⚡ Conexión directa establecida', 2);
@@ -203,6 +203,7 @@
         $('#room-role').innerHTML = `Tú eres <b class="${myRole === 'f' ? 't-fire' : 't-water'}">${myRole === 'f' ? 'Chispa' : 'Marea'}</b>`
           + (m.colo ? `<br><small class="srv">Servidor de la sala: ${m.colo}${m.you ? ' · tu conexión entra por ' + m.you : ''}</small>` : '');
         serverInfo = m.colo ? `Servidor ${m.colo}` : '';
+        hudCache.youColo = m.you || '';
         peerOn = m.peer;
         if (peerOn) { toast('¡Conectados! Elijan un nivel.', 3); show('select'); }
         else setRoomStatus('Esperando a tu compañero… pásale el código o el enlace.');
@@ -293,7 +294,7 @@
   });
   addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && mode === 'online' && sess) toast('El juego se detiene si cambias de pestaña. Para probar en una sola PC, usa dos ventanas lado a lado.', 6);
+    if (!document.hidden) { last = performance.now(); acc = 0; }
   });
 
   // ---------------------------------------------------------------- tamaño del lienzo (solo al cambiar)
@@ -312,12 +313,12 @@
   const demo = E.load(LEVELS[0]);
   let last = performance.now(), acc = 0, hudCache = {};
   const setText = (sel, v) => { if (hudCache[sel] !== v) { hudCache[sel] = v; $(sel).textContent = v; } };
-  function frame(now) {
-    requestAnimationFrame(frame);
-    acc += Math.min(100, now - last); last = now;
-    const stepMs = 1000 / 60;
+  // simulación a paso fijo; se llama desde el dibujo y también (pestaña oculta) desde la red
+  const stepMs = 1000 / 60;
+  function pump(now, maxSteps) {
+    acc += Math.min(maxSteps * stepMs, Math.max(0, now - last)); last = now;
     let n = 0;
-    while (acc >= stepMs && n < 6) {
+    while (acc >= stepMs && n < maxSteps) {
       acc -= stepMs; n++;
       const playing = screen === 'game' || screen === 'pause' || screen === 'win';
       if (mode === 'online' && sess && playing) {
@@ -332,7 +333,17 @@
       } else if (!g) demo.frame++;
       if (toastT > 0 && --toastT === 0) hideToast();
     }
-    if (acc > stepMs * 6) acc = 0;
+    if (acc > stepMs * maxSteps) acc = 0;
+    return n;
+  }
+  // con la pestaña oculta el navegador frena el dibujo: la partida en línea sigue avanzando igual
+  const pumpHidden = () => { if (document.hidden && mode === 'online' && sess) pump(performance.now(), 90); };
+  setInterval(pumpHidden, 200);
+  let fps = 60, lastFrameAt = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    fps = fps * 0.95 + (1000 / Math.max(1, now - lastFrameAt)) * 0.05; lastFrameAt = now;
+    const n = pump(now, 6);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const t0 = performance.now();
     if (g) {
@@ -353,7 +364,27 @@
     } else {
       R.draw(ctx, demo, 'forest');
     }
-    autoQuality(performance.now() - t0, n);
+    const drawMs = performance.now() - t0;
+    autoQuality(drawMs, n);
+    if (diagOn) updateDiag(drawMs);
+  }
+  // panel de diagnóstico (tecla F2 o tocar el indicador de ping)
+  let diagOn = false, diagT = 0;
+  const toggleDiag = () => { diagOn = !diagOn; $('#diag').classList.toggle('hidden', !diagOn); };
+  $('#hud-net').addEventListener('click', toggleDiag);
+  addEventListener('keydown', e => { if (e.code === 'F2') { e.preventDefault(); toggleDiag(); } });
+  function updateDiag(drawMs) {
+    if (++diagT % 15) return;
+    const L = [`FPS: ${fps.toFixed(0)}   ·   dibujo: ${drawMs.toFixed(1)} ms   ·   gráficos: ${R.quality === 'high' ? 'altos' : 'rápidos'}`];
+    if (conn) {
+      L.push(`Conexión: ${conn.direct ? 'DIRECTA' : 'por servidor'}   ·   ping servidor: ${Math.round(conn.wsRtt)} ms` + (conn.direct ? `   ·   ping directo: ${Math.round(conn.p2pRtt)} ms` : ''));
+      if (serverInfo) L.push(serverInfo + (hudCache.youColo ? ' · tu red entra por ' + hudCache.youColo : ''));
+    }
+    if (sess) {
+      const st = sess.stats;
+      L.push(`Retardo: ${sess.delay} cuadros   ·   adelanto: ${sess.cur - sess.rl}   ·   correcciones: ${st.rollbacks}   ·   esperas: ${st.stalls}   ·   desincr.: ${st.desync}`);
+    }
+    $('#diag').textContent = L.join('\n');
   }
   // si el equipo tarda mucho en dibujar, se apaga la iluminación y el ambiente (y viceversa)
   let drawAvg = 6, slowFor = 0, fastFor = 0;
@@ -385,6 +416,11 @@
     w: { lava: 'Marea se evaporó en la lava', acid: 'Marea cayó en el ácido' }
   };
   function drawOverlay() {
+    if (mode === 'online' && sess && sess.stalledFor > 20 && g.state !== 'dead') {
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(E.W / 2 - 190, 70, 380, 44);
+      ctx.fillStyle = '#ffe9b0'; ctx.textAlign = 'center'; ctx.font = 'bold 18px Trebuchet MS, sans-serif';
+      ctx.fillText('Esperando a tu compañero…', E.W / 2, 98);
+    }
     if (g.state === 'dead') {
       const a = Math.min(0.55, g.deadTimer / 40);
       ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, E.W, E.H);

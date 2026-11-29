@@ -147,7 +147,7 @@
       this.lastBits = 0; this.remBits = 0; this.changes = [];
       this.dirty = false; this.remoteCur = 0; this.remoteAt = performance.now();
       this.myHash = new Map(); this.theirHash = new Map(); this.snaps = new Map();
-      this.restartReq = false; this.yieldN = 0;
+      this.restartReq = false; this.yieldN = 0; this.stalledFor = 0;
       this.stats = { rollbacks: 0, resim: 0, stalls: 0, desync: 0 };
     }
     stepWrapped(S, bLocal, bRemote) {
@@ -158,7 +158,8 @@
     }
     // un cuadro de 1/60 s; devuelve true si el juego avanzó
     tick(raw, now) {
-      if (this.cur - this.rl > MAXPRED) { this.stats.stalls++; this.flush(true); return false; }
+      if (this.cur - this.rl > MAXPRED) { this.stats.stalls++; this.stalledFor++; this.flush(true); return false; }
+      this.stalledFor = 0;
       // sincronía de reloj: si voy adelantado, cedo un cuadro de vez en cuando
       const remoteEst = this.remoteCur + (now - this.remoteAt) / 16.667;
       if (this.cur - remoteEst > 2.5 && (++this.yieldN % 3 === 0)) { this.flush(false); return false; }
