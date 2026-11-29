@@ -136,3 +136,8 @@ body.touch #stage { width: min(calc(100vw - 2 * var(--padw)), calc(100vh * 960 /
 .motto { font-style: italic; font-size: 2.2cqw; color: #ffe9b0; margin: .6cqw 0 1cqw; opacity: 0; animation: rise .9s ease-out forwards; }
 @keyframes rise { to { opacity: 1; transform: none; } }
 .epi { font-style: italic; max-width: 40cqw; }
+
+/* v3: tipografía épica para títulos */
+h1, .story h2, .card h2, .bar h2, .ocard h3, .temple h3, .help h3 { font-family: "Cinzel", "Trebuchet MS", serif; letter-spacing: .03em; }
+h1 { font-weight: 800; }
+.settings select { font: inherit; font-size: 1.9cqw; margin-left: 1cqw; background: #1a1410; color: var(--ink); border: 2px solid #6a5444; border-radius: .8cqw; padding: .3cqw .8cqw; }

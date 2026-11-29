@@ -5,3 +5,4 @@ wrangler.jsonc
 src
 node_modules
 *.md
+docs

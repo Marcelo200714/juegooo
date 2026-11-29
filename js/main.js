@@ -8,7 +8,7 @@
 
   // ---------------------------------------------------------------- guardado
   const KEY = 'chispa-y-marea-v1';
-  let save = { best: {}, sound: true, touch: false, unlockAll: false, seenStory: {} };
+  let save = { best: {}, sound: true, touch: false, unlockAll: false, seenStory: {}, quality: 'auto' };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) { }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
   S.enabled = save.sound;
@@ -40,12 +40,13 @@
   $('#go-help').onclick = () => { S.play('menu'); show('help'); };
   $('#go-settings').onclick = () => {
     S.play('menu');
-    $('#opt-sound').checked = save.sound; $('#opt-touch').checked = save.touch; $('#opt-unlock').checked = save.unlockAll;
+    $('#opt-sound').checked = save.sound; $('#opt-touch').checked = save.touch; $('#opt-unlock').checked = save.unlockAll; $('#opt-quality').value = save.quality || 'auto';
     show('settings');
   };
   $('#opt-sound').onchange = e => { save.sound = e.target.checked; S.enabled = save.sound; persist(); };
   $('#opt-touch').onchange = e => { save.touch = e.target.checked; persist(); };
   $('#opt-unlock').onchange = e => { save.unlockAll = e.target.checked; persist(); };
+  $('#opt-quality').onchange = e => { save.quality = e.target.value; persist(); if (save.quality !== 'auto') R.setQuality(save.quality); else R.setQuality('high'); };
   $('#opt-reset').onclick = () => { if (confirm('¿Borrar todo el progreso?')) { save.best = {}; save.seenStory = {}; persist(); } };
 
   function buildSelect() {
@@ -324,6 +325,7 @@
     }
     if (acc > stepMs * 6) acc = 0;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const t0 = performance.now();
     if (g) {
       R.draw(ctx, g, theme);
       drawOverlay();
@@ -342,6 +344,17 @@
     } else {
       R.draw(ctx, demo, 'forest');
     }
+    autoQuality(performance.now() - t0, n);
+  }
+  // si el equipo tarda mucho en dibujar, se apaga la iluminación y el ambiente (y viceversa)
+  let drawAvg = 6, slowFor = 0, fastFor = 0;
+  function autoQuality(ms, steps) {
+    if (save.quality && save.quality !== 'auto') { if (R.quality !== save.quality) R.setQuality(save.quality); return; }
+    drawAvg = drawAvg * 0.95 + ms * 0.05;
+    const behind = steps > 1;
+    if (R.quality === 'high' && (drawAvg > 11 || behind)) { if (++slowFor > 90) { R.setQuality('low'); slowFor = 0; fastFor = 0; } }
+    else slowFor = Math.max(0, slowFor - 1);
+    if (R.quality === 'low' && drawAvg < 4 && !behind) { if (++fastFor > 600) { R.setQuality('high'); fastFor = 0; } }
   }
   function handleEvents(local) {
     for (const ev of g.events) {
