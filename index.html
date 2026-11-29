@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#120d0a">
+<meta name="description" content="Chispa y Marea: juego cooperativo de plataformas y puzles para 2 jugadores. Fuego y agua, cuatro templos, 16 niveles.">
+<title>Chispa y Marea — Los Templos Elementales</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css?v=2">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="960" height="660" aria-label="Pantalla de juego"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-l"><span class="gem-ico blue"></span><span id="hud-w">0/0</span></div>
+      <div class="hud-c"><div id="hud-name"></div><div id="hud-time">0:00</div><div id="hud-net" class="hidden"></div></div>
+      <div class="hud-r"><span id="hud-f">0/0</span><span class="gem-ico red"></span></div>
+      <div class="hud-btns">
+        <button class="ico" id="btn-restart" title="Reiniciar (R)">↻</button>
+        <button class="ico" id="btn-pause" title="Pausa (Esc)">❚❚</button>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden"></div>
+
+    <!-- Portada -->
+    <section id="scr-title" class="screen">
+      <div class="title-art">
+        <h1><span class="t-fire">Chispa</span> <span class="t-and">y</span> <span class="t-water">Marea</span></h1>
+        <p class="subtitle">Los Templos Elementales</p>
+      </div>
+      <div class="menu">
+        <button class="big" id="go-online">Jugar en línea</button>
+        <button id="go-play">Jugar en esta computadora</button>
+        <button id="go-help">Cómo se juega</button>
+        <button id="go-settings">Ajustes</button>
+      </div>
+      <p class="foot">Juego cooperativo para 2 jugadores · teclado o pantalla táctil</p>
+    </section>
+
+    <!-- Selector de niveles -->
+    <section id="scr-select" class="screen hidden">
+      <div class="bar"><button class="back" data-go="title">← Volver</button><h2>Elige un nivel</h2><div id="total-ranks"></div></div>
+      <div id="temples"></div>
+    </section>
+
+    <!-- Ayuda -->
+    <section id="scr-help" class="screen hidden">
+      <div class="bar"><button class="back" data-go="title">← Volver</button><h2>Cómo se juega</h2><div></div></div>
+      <div class="help">
+        <div class="help-col">
+          <h3 class="t-fire">Chispa</h3>
+          <p><kbd>←</kbd> <kbd>→</kbd> moverse · <kbd>↑</kbd> saltar</p>
+          <p>Camina sobre la <b class="c-lava">lava</b>. El <b class="c-water">agua</b> lo apaga. Recoge las gemas <b class="c-lava">rojas</b>.</p>
+          <p>En el hielo corre más rápido.</p>
+        </div>
+        <div class="help-col">
+          <h3 class="t-water">Marea</h3>
+          <p><kbd>A</kbd> <kbd>D</kbd> moverse · <kbd>W</kbd> saltar</p>
+          <p>Nada en el <b class="c-water">agua</b>. La <b class="c-lava">lava</b> la evapora. Recoge las gemas <b class="c-water">azules</b>.</p>
+          <p>En el hielo se mueve despacio.</p>
+        </div>
+        <div class="help-wide">
+          <p>El <b class="c-acid">ácido verde</b> destruye a los dos. Lleven a cada uno a su puerta al mismo tiempo para terminar el nivel.</p>
+          <ul>
+            <li><b>Botones:</b> funcionan solo mientras alguien (o una caja) los pisa.</li>
+            <li><b>Palancas:</b> se quedan en la posición en que las dejas; camina sobre ellas hacia la derecha o la izquierda.</li>
+            <li><b>Rayos de luz:</b> los espejos giran con palancas o botones; si el rayo toca un sensor, activa lo que tenga su mismo color.</li>
+            <li><b>Hielo:</b> resbala. Algunos rayos congelan el agua para que Chispa pueda cruzar.</li>
+            <li><b>Portales:</b> te llevan (a ti o a una caja) al portal del mismo color.</li>
+            <li><b>Ventiladores:</b> te elevan mientras están encendidos.</li>
+          </ul>
+          <p><b>Rango:</b> A = todas las gemas y por debajo del tiempo objetivo · B = una de las dos · C = ninguna.</p>
+          <p><kbd>R</kbd> reiniciar · <kbd>Esc</kbd> pausa. En celular aparecen dos mandos: el izquierdo mueve a Marea y el derecho a Chispa.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ajustes -->
+    <section id="scr-settings" class="screen hidden">
+      <div class="bar"><button class="back" data-go="title">← Volver</button><h2>Ajustes</h2><div></div></div>
+      <div class="settings">
+        <label><input type="checkbox" id="opt-sound" checked> Sonido</label>
+        <label><input type="checkbox" id="opt-touch"> Mostrar mandos táctiles siempre</label>
+        <label><input type="checkbox" id="opt-unlock"> Desbloquear todos los niveles</label>
+        <button id="opt-reset" class="danger">Borrar progreso</button>
+      </div>
+    </section>
+
+    <!-- En línea: crear o unirse -->
+    <section id="scr-online" class="screen hidden">
+      <div class="bar"><button class="back" data-go="title">← Volver</button><h2>Jugar en línea</h2><div></div></div>
+      <div class="online">
+        <div class="ocard">
+          <h3>Crear una sala</h3>
+          <p class="hint">Elige tu personaje. Tu compañero será el otro.</p>
+          <div class="pick">
+            <button class="pick-f" id="new-f"><span class="dot f"></span>Ser Chispa</button>
+            <button class="pick-w" id="new-w"><span class="dot w"></span>Ser Marea</button>
+          </div>
+        </div>
+        <div class="ocard">
+          <h3>Unirse a una sala</h3>
+          <p class="hint">Escribe el código que te pasó tu compañero.</p>
+          <div class="join"><input id="join-code" maxlength="6" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button class="big" id="join-go">Entrar</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sala de espera -->
+    <section id="scr-room" class="screen hidden">
+      <div class="bar"><button class="back" id="room-leave">← Salir de la sala</button><h2>Sala</h2><div></div></div>
+      <div class="room">
+        <p class="hint">Código de la sala</p>
+        <div id="room-code" class="code">-----</div>
+        <button id="room-copy">Copiar enlace de invitación</button>
+        <p id="room-role" class="role"></p>
+        <p id="room-status" class="status"><span class="spin"></span>Esperando a tu compañero…</p>
+      </div>
+    </section>
+
+    <!-- Introducción / historia -->
+    <section id="scr-intro" class="screen hidden">
+      <div class="story">
+        <p id="intro-kicker" class="kicker"></p>
+        <h2 id="intro-title"></h2>
+        <div id="intro-text"></div>
+        <p id="intro-motto" class="motto"></p>
+        <button class="big" id="intro-go">¡Comenzar!</button>
+        <p id="intro-wait" class="status hidden"><span class="spin"></span>Esperando a tu compañero…</p>
+      </div>
+    </section>
+
+    <!-- Pausa -->
+    <section id="scr-pause" class="screen overlay hidden">
+      <div class="card">
+        <h2>Pausa</h2>
+        <p id="pause-hint" class="hint"></p>
+        <p id="pause-online" class="hint hidden">En línea el juego no se detiene: tu compañero sigue jugando.</p>
+        <button class="big" id="p-resume">Continuar</button>
+        <button id="p-restart">Reiniciar nivel</button>
+        <button id="p-menu">Salir al menú</button>
+      </div>
+    </section>
+
+    <!-- Victoria -->
+    <section id="scr-win" class="screen overlay hidden">
+      <div class="card">
+        <h2>¡Nivel superado!</h2>
+        <div class="rank" id="win-rank">A</div>
+        <p id="win-epi" class="hint epi hidden"></p>
+        <div class="win-stats">
+          <div><span>Tiempo</span><b id="win-time"></b></div>
+          <div><span>Gemas</span><b id="win-gems"></b></div>
+          <div><span>Objetivo</span><b id="win-par"></b></div>
+        </div>
+        <button class="big" id="w-next">Siguiente nivel</button>
+        <button id="w-retry">Repetir</button>
+        <button id="w-menu">Elegir nivel</button>
+      </div>
+    </section>
+
+    <div id="rotate" class="hidden">Gira el teléfono para jugar ↻</div>
+  </div>
+  <!-- Mandos táctiles -->
+    <div id="touch" class="hidden">
+      <div class="pad pad-w" data-who="w" data-label="Marea">
+        <button data-k="l">◀</button><button data-k="r">▶</button><button data-k="j" class="jump">▲</button>
+      </div>
+      <div class="pad pad-f" data-who="f" data-label="Chispa">
+        <button data-k="j" class="jump">▲</button><button data-k="l">◀</button><button data-k="r">▶</button>
+      </div>
+    </div>
+</div>
+<script src="js/engine.js?v=2"></script>
+<script src="js/levels.js?v=2"></script>
+<script src="js/render.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/net.js?v=2"></script>
+<script src="js/main.js?v=2"></script>
+</body>
+</html>
