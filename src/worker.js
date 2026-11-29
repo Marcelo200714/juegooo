@@ -11,7 +11,7 @@ function regionHint(cf) {
   if (!cf) return undefined;
   const lon = parseFloat(cf.longitude || '0');
   switch (cf.continent) {
-    case 'SA': return 'sam';
+    case 'SA': return 'enam';   // Cloudflare aún no aloja salas en Sudamérica: la más cercana es el este de EE. UU.
     case 'NA': return lon < -100 ? 'wnam' : 'enam';
     case 'EU': return lon > 20 ? 'eeur' : 'weur';
     case 'AS': return 'apac';

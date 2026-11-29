@@ -181,6 +181,10 @@
     conn = new Net.Conn(code, want, {
       onMsg: onNetMsg,
       onCompact: d => { if (sess) sess.onCompact(d); },
+      onDirect: on => {
+        $('#room-direct').textContent = on ? '⚡ Conexión directa entre ustedes' : '';
+        if (on) toast('⚡ Conexión directa establecida', 2);
+      },
       onFull: () => { alert('Esa sala ya tiene 2 jugadores.'); leaveRoom(); show('online'); },
       onStatus: st => { if (st === 'reconectando') toast('Reconectando…', 3); else { toast('Se perdió la conexión con la sala.', 5); } }
     });
@@ -342,7 +346,7 @@
       setText('#hud-w', `${g.players[1].gems}/${g.totalGems.w}`);
       if (mode === 'online' && conn) {
         const ms = Math.round(conn.rtt);
-        setText('#hud-net', `● ${ms} ms${serverInfo ? ' · ' + serverInfo : ''}`);
+        setText('#hud-net', `● ${ms} ms · ${conn.direct ? 'directo' : (serverInfo || 'servidor')}`);
         const cls = ms < 90 ? '' : ms < 180 ? 'slow' : 'bad';
         if (hudCache.netc !== cls) { hudCache.netc = cls; $('#hud-net').className = cls; }
       }
