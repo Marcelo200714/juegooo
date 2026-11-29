@@ -18,7 +18,7 @@
   // ---------------------------------------------------------------- estado general
   let screen = 'title', mode = 'local';
   let g = null, cur = 0, theme = 'forest', winShown = false, toastT = 0;
-  let conn = null, sess = null, myRole = 'f', roomCode = '', peerOn = false, introLevel = -1;
+  let conn = null, sess = null, myRole = 'f', roomCode = '', peerOn = false, introLevel = -1, serverInfo = '';
 
   // ---------------------------------------------------------------- pantallas
   const SCREENS = { title: '#scr-title', select: '#scr-select', help: '#scr-help', settings: '#scr-settings', pause: '#scr-pause',
@@ -196,7 +196,9 @@
     switch (m.t) {
       case 'hello':
         myRole = m.role;
-        $('#room-role').innerHTML = `Tú eres <b class="${myRole === 'f' ? 't-fire' : 't-water'}">${myRole === 'f' ? 'Chispa' : 'Marea'}</b>`;
+        $('#room-role').innerHTML = `Tú eres <b class="${myRole === 'f' ? 't-fire' : 't-water'}">${myRole === 'f' ? 'Chispa' : 'Marea'}</b>`
+          + (m.colo ? `<br><small class="srv">Servidor de la sala: ${m.colo}${m.you ? ' · tu conexión entra por ' + m.you : ''}</small>` : '');
+        serverInfo = m.colo ? `Servidor ${m.colo}` : '';
         peerOn = m.peer;
         if (peerOn) { toast('¡Conectados! Elijan un nivel.', 3); show('select'); }
         else setRoomStatus('Esperando a tu compañero… pásale el código o el enlace.');
@@ -286,6 +288,9 @@
     pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); pad.addEventListener('lostpointercapture', up);
   });
   addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'online' && sess) toast('El juego se detiene si cambias de pestaña. Para probar en una sola PC, usa dos ventanas lado a lado.', 6);
+  });
 
   // ---------------------------------------------------------------- tamaño del lienzo (solo al cambiar)
   let scale = 1;
@@ -337,7 +342,7 @@
       setText('#hud-w', `${g.players[1].gems}/${g.totalGems.w}`);
       if (mode === 'online' && conn) {
         const ms = Math.round(conn.rtt);
-        setText('#hud-net', `● ${ms} ms`);
+        setText('#hud-net', `● ${ms} ms${serverInfo ? ' · ' + serverInfo : ''}`);
         const cls = ms < 90 ? '' : ms < 180 ? 'slow' : 'bad';
         if (hudCache.netc !== cls) { hudCache.netc = cls; $('#hud-net').className = cls; }
       }

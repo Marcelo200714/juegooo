@@ -20,7 +20,7 @@
   class Conn {
     constructor(code, want, handlers) {
       this.code = code; this.want = want; this.h = handlers;
-      this.rtt = 60; this.role = null; this.closedByUser = false; this.tries = 0;
+      this.rtt = 60; this.samples = []; this.role = null; this.closedByUser = false; this.tries = 0;
       this.open();
     }
     open() {
@@ -36,7 +36,7 @@
         else this.h.onStatus && this.h.onStatus('caido');
       };
       clearInterval(this.pingT);
-      this.pingT = setInterval(() => this.ping(), 2000);
+      this.pingT = setInterval(() => this.ping(), 1500);
     }
     ping() { this.pingAt = performance.now(); this.raw('{"t":"ping"}'); }
     raw(s) {
@@ -45,14 +45,16 @@
     }
     send(obj) { this.raw(JSON.stringify(obj)); }
     recv(data) {
-      if (data === '{"t":"pong"}') { const r = performance.now() - this.pingAt; this.rtt = this.rtt * 0.7 + r * 0.3; return; }
+      if (data === '{"t":"pong"}') { this.sample(performance.now() - this.pingAt); return; }
       const c = data.charCodeAt(0);
       if (c === 105 || c === 104) { this.h.onCompact && this.h.onCompact(data); return; }   // 'i' / 'h'
       let m; try { m = JSON.parse(data); } catch (e) { return; }
       if (m.t === 'hello') { this.role = m.role; this.want = m.role; }
-      if (m.t === 'pong') { const r = performance.now() - this.pingAt; this.rtt = this.rtt * 0.7 + r * 0.3; return; }
+      if (m.t === 'pong') { this.sample(performance.now() - this.pingAt); return; }
       this.h.onMsg && this.h.onMsg(m);
     }
+    // latencia = mínimo de las últimas mediciones (filtra pausas del navegador)
+    sample(ms) { this.samples.push(ms); if (this.samples.length > 6) this.samples.shift(); this.rtt = Math.min(...this.samples); }
     close() { this.closedByUser = true; clearInterval(this.pingT); try { this.ws.close(1000); } catch (e) { } }
   }
 

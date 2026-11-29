@@ -6,13 +6,29 @@
 
 const ROOM_RE = /^\/api\/sala\/([A-Z0-9]{4,8})$/;
 
+// La sala se crea en la región de quien la abre (p. ej. Sudamérica), para que la latencia sea baja.
+function regionHint(cf) {
+  if (!cf) return undefined;
+  const lon = parseFloat(cf.longitude || '0');
+  switch (cf.continent) {
+    case 'SA': return 'sam';
+    case 'NA': return lon < -100 ? 'wnam' : 'enam';
+    case 'EU': return lon > 20 ? 'eeur' : 'weur';
+    case 'AS': return 'apac';
+    case 'OC': return 'oc';
+    case 'AF': return 'afr';
+    default: return undefined;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const m = url.pathname.match(ROOM_RE);
     if (m) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
+      const hint = regionHint(request.cf);
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]), hint ? { locationHint: hint } : undefined);
       return stub.fetch(request);
     }
     return env.ASSETS.fetch(request);
@@ -30,8 +46,19 @@ export class Room {
   info(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
   sendAll(msg, except) { const s = typeof msg === 'string' ? msg : JSON.stringify(msg); for (const ws of this.peers(except)) { try { ws.send(s); } catch (e) { } } }
 
+  async whereAmI() {   // ciudad del centro de datos donde corre la sala (diagnóstico)
+    if (this.colo !== undefined) return this.colo;
+    try {
+      const r = await fetch('https://cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(1500) });
+      const m = (await r.text()).match(/colo=([A-Z]+)/);
+      this.colo = m ? m[1] : '';
+    } catch (e) { this.colo = ''; }
+    return this.colo;
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
+    const colo = await this.whereAmI();
     const want = url.searchParams.get('pj') === 'w' ? 'w' : 'f';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -45,7 +72,7 @@ export class Room {
     const taken = others.map(s => this.info(s).role);
     const role = taken.length ? (taken[0] === 'f' ? 'w' : 'f') : want;
     server.serializeAttachment({ role, ready: -1 });
-    server.send(JSON.stringify({ t: 'hello', role, peer: taken.length > 0 }));
+    server.send(JSON.stringify({ t: 'hello', role, peer: taken.length > 0, colo, you: (request.cf && request.cf.colo) || '' }));
     this.sendAll({ t: 'peer', on: true }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
