@@ -1,0 +1,7 @@
+wrangler.jsonc
+.assetsignore
+.wrangler
+.git
+src
+node_modules
+*.md
